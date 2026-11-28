@@ -1,0 +1,21 @@
+<resources>
+    <string name="app_name">PocketServer</string>
+    <string name="notification_channel_name">Mini Server Background Service</string>
+    <string name="notification_channel_desc">Menampilkan status aktif server lokal, alamat IP LAN, dan tombol hentikan cepat.</string>
+    <string name="notification_title_running">PocketServer Aktif</string>
+    <string name="notification_action_stop">Hentikan Server</string>
+    <string name="nav_server">Server</string>
+    <string name="nav_terminal">Terminal</string>
+    <string name="nav_files">Files</string>
+    <string name="nav_database">Database</string>
+    <string name="server_status_online">ONLINE</string>
+    <string name="server_status_offline">OFFLINE</string>
+    <string name="server_status_starting">MEMULAI...</string>
+    <string name="action_start_server">Jalankan Server</string>
+    <string name="action_stop_server">Hentikan Server</string>
+    <string name="action_copy_url">Salin URL</string>
+    <string name="action_open_dashboard">Buka Web Dashboard</string>
+    <string name="storage_permission_title">Akses Seluruh File Perangkat</string>
+    <string name="storage_permission_desc">Izinkan akses semua file agar Manajer File dan server web dapat membaca serta mengelola seluruh folder di penyimpanan internal HP Anda.</string>
+    <string name="storage_permission_grant">Izinkan Akses</string>
+</resources>

@@ -1,0 +1,6 @@
+{
+  "name": "PocketServer",
+  "description": "Android mini server dengan layanan latar belakang, terminal interaktif, runtime JS dan PHP ringan, manajer file perangkat, database SQL lokal, serta dashboard web via Wi-Fi LAN.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

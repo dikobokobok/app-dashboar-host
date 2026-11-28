@@ -59,7 +59,7 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
     val terminalCwd: StateFlow<String> = serverManager.terminalCwd
 
     private val _commandHistory = MutableStateFlow<List<String>>(
-        listOf("neofetch", "ls -l", "node api/hello.js", "sql SHOW TABLES")
+        listOf("pkg update", "pkg list-all", "boost", "htop", "neofetch", "ls -l", "node api/hello.js")
     )
     val commandHistory: StateFlow<List<String>> = _commandHistory.asStateFlow()
 
@@ -96,6 +96,14 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun restartServer() = serverManager.restartServer()
 
+    fun boostRamNow() {
+        serverManager.boostRamAsync("Dashboard Quick Boost") { report ->
+            showMessage(
+                "Boost RAM selesai: ${report.killedAppCount} aplikasi latar belakang ditutup (+${report.freedRamMb} MB dibebaskan)"
+            )
+        }
+    }
+
     fun refreshPermissionsAndTelemetry() {
         serverManager.refreshTelemetryAndNetwork()
         val hasAccess = storageManager.hasAllFilesAccess()
@@ -128,6 +136,30 @@ class ServerViewModel(application: Application) : AndroidViewModel(application) 
 
     fun toggleAutoStartWifi(enabled: Boolean) {
         viewModelScope.launch { configStore.updateAutoStartOnWifi(enabled) }
+    }
+
+    fun toggleAutoRamGuard(enabled: Boolean) {
+        viewModelScope.launch {
+            configStore.updateAutoRamGuard(enabled)
+            showMessage(if (enabled) "Auto-Guard Prioritas RAM diaktifkan" else "Auto-Guard Prioritas RAM dinonaktifkan")
+        }
+    }
+
+    fun updateRamThresholdPercent(threshold: Int) {
+        viewModelScope.launch {
+            configStore.updateRamThresholdPercent(threshold)
+            showMessage("Ambang batas Auto-Kill RAM disetel ke $threshold%")
+        }
+    }
+
+    fun toggleAggressiveThirdPartyKill(enabled: Boolean) {
+        viewModelScope.launch {
+            configStore.updateAggressiveThirdPartyKill(enabled)
+            showMessage(
+                if (enabled) "Mode Agresif Maksimal (tutup semua aplikasi pihak ketiga) aktif"
+                else "Mode Standar aktif"
+            )
+        }
     }
 
     fun setLogFilter(category: LogCategory?) {

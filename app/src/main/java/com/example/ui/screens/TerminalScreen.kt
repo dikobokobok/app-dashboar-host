@@ -101,9 +101,13 @@ fun TerminalScreen(
 
     val knownCommands = remember {
         listOf(
-            "help", "neofetch", "status", "ip", "ports", "pwd", "ls", "ls -l",
-            "cd ~", "cd /sdcard", "cat index.html", "node api/hello.js",
-            "php info.php", "sql SHOW TABLES", "db list", "free", "ps", "restart", "clear"
+            "help", "pkg update", "pkg upgrade", "pkg list-all", "pkg list-installed",
+            "pkg install htop", "pkg install git", "pkg install python", "pkg search ",
+            "apt update", "apt list", "dpkg -l", "npm list", "npm install lodash-lite",
+            "boost", "htop", "neofetch", "status", "ip", "ports", "pwd", "ls", "ls -l",
+            "tree", "curl -I http://127.0.0.1:8080", "df -h", "cd ~", "cd /sdcard",
+            "cat index.html", "node api/hello.js", "php info.php", "sql SHOW TABLES",
+            "db list", "free -m", "ps", "restart", "clear"
         )
     }
 
@@ -296,7 +300,7 @@ fun TerminalScreen(
                     Box(modifier = Modifier.weight(1f)) {
                         if (inputState.text.isEmpty()) {
                             Text(
-                                text = "neofetch | ls -l | node | sql...",
+                                text = "pkg install <paket> | apt | boost | htop | node...",
                                 style = MaterialTheme.typography.bodySmall.copy(
                                     fontFamily = JetBrainsMonoFontFamily,
                                     fontSize = 12.sp
@@ -399,18 +403,19 @@ fun TerminalScreen(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     listOf(
+                        "pkg update",
+                        "pkg list-all",
+                        "pkg install htop",
+                        "boost",
+                        "htop",
                         "neofetch",
                         "ls -l",
-                        "status",
-                        "ip",
-                        "ports",
+                        "tree",
                         "node api/hello.js",
                         "php info.php",
                         "sql SHOW TABLES",
-                        "cd /sdcard",
-                        "cd ~",
-                        "ps",
-                        "free",
+                        "npm list",
+                        "free -m",
                         "help"
                     ).forEach { cmd ->
                         MacroCommandKeycap(cmd = cmd, onClick = { submitCommand(cmd) })

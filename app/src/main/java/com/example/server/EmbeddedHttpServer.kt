@@ -3,6 +3,7 @@ package com.example.server
 import com.example.data.DeviceStorageManager
 import com.example.data.LogCategory
 import com.example.data.LogEntry
+import com.example.data.RamBoostReport
 import com.example.data.ScriptRuntimeEngine
 import com.example.data.ServerConfig
 import com.example.data.ServerRuntimeSnapshot
@@ -46,7 +47,8 @@ class EmbeddedHttpServer(
     private val onLog: (LogCategory, String) -> Unit,
     private val onRequestIncrement: () -> Unit,
     private val onActiveConnectionDelta: (Int) -> Unit,
-    private val onRequestRestart: () -> Unit
+    private val onRequestRestart: () -> Unit,
+    private val onRequestRamBoost: (String) -> RamBoostReport
 ) {
     private var serverSocket: ServerSocket? = null
     private var scope: CoroutineScope? = null
@@ -174,6 +176,38 @@ class EmbeddedHttpServer(
                                 })
                             }
                         })
+                        put("ramGuard", JSONObject().apply {
+                            put("autoEnabled", config.autoRamGuardEnabled)
+                            put("thresholdPercent", config.ramThresholdPercent)
+                            put("aggressiveKill", config.aggressiveThirdPartyKill)
+                            val boost = snap.lastRamBoost
+                            if (boost != null) {
+                                put("lastBoost", JSONObject().apply {
+                                    put("killedAppCount", boost.killedAppCount)
+                                    put("freedRamMb", boost.freedRamMb)
+                                    put("beforeRamPercent", boost.beforeRamPercent)
+                                    put("afterRamPercent", boost.afterRamPercent)
+                                    put("timestamp", boost.timestamp)
+                                    put("triggerSource", boost.triggerSource)
+                                })
+                            } else {
+                                put("lastBoost", JSONObject.NULL)
+                            }
+                        })
+                    }
+                    writeJson(output, 200, json.toString(), acceptsGzip)
+                }
+
+                request.path == "/api/admin/ram/boost" && request.method == "POST" -> {
+                    val report = onRequestRamBoost("Web Dashboard")
+                    val json = JSONObject().apply {
+                        put("ok", true)
+                        put("killedAppCount", report.killedAppCount)
+                        put("freedRamMb", report.freedRamMb)
+                        put("beforeRamPercent", report.beforeRamPercent)
+                        put("afterRamPercent", report.afterRamPercent)
+                        put("timestamp", report.timestamp)
+                        put("triggerSource", report.triggerSource)
                     }
                     writeJson(output, 200, json.toString(), acceptsGzip)
                 }

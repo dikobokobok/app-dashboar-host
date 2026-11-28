@@ -21,6 +21,9 @@ class ServerConfigStore(private val context: Context) {
         val WAKE_LOCK_ENABLED = booleanPreferencesKey("wake_lock_enabled")
         val AUTO_START_WIFI = booleanPreferencesKey("auto_start_wifi")
         val ACTIVE_DB = stringPreferencesKey("active_database")
+        val AUTO_RAM_GUARD = booleanPreferencesKey("auto_ram_guard_enabled")
+        val RAM_THRESHOLD_PCT = intPreferencesKey("ram_threshold_percent")
+        val AGGRESSIVE_KILL = booleanPreferencesKey("aggressive_third_party_kill")
     }
 
     val configFlow: Flow<ServerConfig> = context.serverDataStore.data.map { prefs ->
@@ -30,7 +33,10 @@ class ServerConfigStore(private val context: Context) {
             accessPin = prefs[Keys.ACCESS_PIN] ?: "1234",
             wakeLockEnabled = prefs[Keys.WAKE_LOCK_ENABLED] ?: true,
             autoStartOnWifi = prefs[Keys.AUTO_START_WIFI] ?: false,
-            activeDatabase = prefs[Keys.ACTIVE_DB] ?: "main.db"
+            activeDatabase = prefs[Keys.ACTIVE_DB] ?: "main.db",
+            autoRamGuardEnabled = prefs[Keys.AUTO_RAM_GUARD] ?: true,
+            ramThresholdPercent = (prefs[Keys.RAM_THRESHOLD_PCT] ?: 75).coerceIn(55, 95),
+            aggressiveThirdPartyKill = prefs[Keys.AGGRESSIVE_KILL] ?: true
         )
     }
 
@@ -60,5 +66,17 @@ class ServerConfigStore(private val context: Context) {
 
     suspend fun updateActiveDatabase(dbName: String) {
         context.serverDataStore.edit { it[Keys.ACTIVE_DB] = dbName }
+    }
+
+    suspend fun updateAutoRamGuard(enabled: Boolean) {
+        context.serverDataStore.edit { it[Keys.AUTO_RAM_GUARD] = enabled }
+    }
+
+    suspend fun updateRamThresholdPercent(threshold: Int) {
+        context.serverDataStore.edit { it[Keys.RAM_THRESHOLD_PCT] = threshold.coerceIn(55, 95) }
+    }
+
+    suspend fun updateAggressiveThirdPartyKill(enabled: Boolean) {
+        context.serverDataStore.edit { it[Keys.AGGRESSIVE_KILL] = enabled }
     }
 }

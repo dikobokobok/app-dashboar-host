@@ -394,4 +394,77 @@ object SwissHardwareIcons {
             }
         }.build()
     }
+
+    val Memory: ImageVector by lazy {
+        ImageVector.Builder(
+            name = "Memory",
+            defaultWidth = 24.dp,
+            defaultHeight = 24.dp,
+            viewportWidth = 24f,
+            viewportHeight = 24f
+        ).apply {
+            path(fill = SolidColor(Color.White)) {
+                moveTo(15f, 9f)
+                horizontalLineTo(9f)
+                verticalLineToRelative(6f)
+                horizontalLineToRelative(6f)
+                verticalLineTo(9f)
+                close()
+                moveTo(13f, 13f)
+                horizontalLineToRelative(-2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(2f)
+                close()
+                moveTo(21f, 11f)
+                verticalLineTo(9f)
+                horizontalLineToRelative(-2f)
+                verticalLineTo(7f)
+                curveToRelative(0f, -1.1f, -0.9f, -2f, -2f, -2f)
+                horizontalLineToRelative(-2f)
+                verticalLineTo(3f)
+                horizontalLineToRelative(-2f)
+                verticalLineToRelative(2f)
+                horizontalLineToRelative(-2f)
+                verticalLineTo(3f)
+                horizontalLineTo(9f)
+                verticalLineToRelative(2f)
+                horizontalLineTo(7f)
+                curveToRelative(-1.1f, 0f, -2f, 0.9f, -2f, 2f)
+                verticalLineToRelative(2f)
+                horizontalLineTo(3f)
+                verticalLineToRelative(2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(2f)
+                horizontalLineTo(3f)
+                verticalLineToRelative(2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(2f)
+                curveToRelative(0f, 1.1f, 0.9f, 2f, 2f, 2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(2f)
+                curveToRelative(1.1f, 0f, 2f, -0.9f, 2f, -2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(-2f)
+                verticalLineToRelative(-2f)
+                horizontalLineToRelative(2f)
+                close()
+                moveTo(17f, 17f)
+                horizontalLineTo(7f)
+                verticalLineTo(7f)
+                horizontalLineToRelative(10f)
+                verticalLineToRelative(10f)
+                close()
+            }
+        }.build()
+    }
 }

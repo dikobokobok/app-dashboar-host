@@ -59,7 +59,7 @@ class MiniServerService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_START, null -> {
-                startForegroundWithNotification("Memulai server...")
+                startForegroundWithNotification("Memulai server & mengaktifkan prioritas RAM...")
                 startServerEngine()
                 return START_STICKY
             }
@@ -73,6 +73,7 @@ class MiniServerService : Service() {
         val port = cfg.port
 
         try {
+            serverManager.ramOptimizer.elevateServerProcessPriority()
             acquireLocks(cfg.wakeLockEnabled)
 
             val server = EmbeddedHttpServer(
@@ -89,7 +90,8 @@ class MiniServerService : Service() {
                 onLog = { cat, msg -> serverManager.appendLog(cat, msg) },
                 onRequestIncrement = { serverManager.incrementRequestCount() },
                 onActiveConnectionDelta = { delta -> serverManager.adjustActiveConnections(delta) },
-                onRequestRestart = { serverManager.restartServer() }
+                onRequestRestart = { serverManager.restartServer() },
+                onRequestRamBoost = { source -> serverManager.boostRamNow(source) }
             )
             server.start()
             httpServer = server
@@ -100,17 +102,26 @@ class MiniServerService : Service() {
                 port = port,
                 wakeLockActive = wakeActive
             )
+
+            // Perform initial background process sweep when server starts if Auto RAM Guard is active
+            if (cfg.autoRamGuardEnabled) {
+                serviceScope.launch {
+                    serverManager.boostRamNow("Server Startup Priority")
+                }
+            }
+
             val snap = serverManager.runtime.value
             serverManager.appendLog(
                 LogCategory.INFO,
                 "Server HTTP & Web Dashboard aktif di ${snap.primaryUrl} (Bind 0.0.0.0:$port)"
             )
-            updateNotification("${snap.primaryUrl} • Port $port aktif")
+            updateNotification("${snap.primaryUrl} • Prioritas RAM Utama Aktif")
 
             telemetryJob?.cancel()
             telemetryJob = serviceScope.launch {
                 while (isActive) {
                     serverManager.refreshTelemetryAndNetwork()
+                    serverManager.checkAndRunAutoRamGuard()
                     val activeConns = serverManager.runtime.value.activeConnections
                     delay(if (activeConns > 0) 2500L else 4000L)
                 }
@@ -230,9 +241,10 @@ class MiniServerService : Service() {
             val channel = NotificationChannel(
                 CHANNEL_ID,
                 getString(R.string.notification_channel_name),
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_HIGH
             ).apply {
                 description = getString(R.string.notification_channel_desc)
+                setShowBadge(false)
             }
             nm.createNotificationChannel(channel)
         }

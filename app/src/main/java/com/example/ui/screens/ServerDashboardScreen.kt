@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,7 +20,6 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Refresh
-import com.example.ui.components.SwissHardwareIcons
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -51,6 +52,7 @@ import com.example.ui.components.HardwareLedIndicator
 import com.example.ui.components.PinConfigDialog
 import com.example.ui.components.PortConfigDialog
 import com.example.ui.components.StatusBeaconBadge
+import com.example.ui.components.SwissHardwareIcons
 import com.example.ui.components.SwissSectionHeader
 import com.example.ui.components.TactileDialTelemetryCell
 import com.example.ui.components.drawSwissRegistrationBorder
@@ -63,6 +65,7 @@ import com.example.ui.theme.CrimsonLedDim
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.example.ui.theme.ObsidianBg
 import com.example.ui.theme.PhosphorGreen
+import com.example.ui.theme.PhosphorGreenDim
 import com.example.ui.theme.RecessedBay
 import com.example.ui.theme.SignalOrange
 import com.example.ui.theme.SpaceGroteskFontFamily
@@ -81,12 +84,17 @@ fun ServerDashboardScreen(
     onStartServer: () -> Unit,
     onStopServer: () -> Unit,
     onRestartServer: () -> Unit,
+    onBoostRam: () -> Unit,
     onCopyUrl: (String) -> Unit,
     onOpenBrowser: (String) -> Unit,
     onUpdatePort: (Int) -> Unit,
     onUpdatePin: (Boolean, String) -> Unit,
     onToggleWakeLock: (Boolean) -> Unit,
     onToggleAutoWifi: (Boolean) -> Unit,
+    onToggleAutoRamGuard: (Boolean) -> Unit,
+    onUpdateRamThreshold: (Int) -> Unit,
+    onToggleAggressiveKill: (Boolean) -> Unit,
+    onRequestBatteryUnrestricted: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     var showPortDialog by remember { mutableStateOf(false) }
@@ -108,16 +116,16 @@ fun ServerDashboardScreen(
         modifier = modifier
             .fillMaxSize()
             .background(ObsidianBg),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(18.dp)
     ) {
-        // SECTION 01: MASTER HARDWARE CONTROL UNIT
+        // SECTION 01: STATUS SERVER & TOMBOL AKSI CEPAT 1-KETUKAN (MOBILE-FRIENDLY)
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwissSectionHeader(
                     index = "01",
-                    title = "MASTER SERVER UNIT",
-                    specCode = "MDL // PS-ARM64-V1"
+                    title = "KONTROL UTAMA SERVER",
+                    specCode = "PRIORITAS RAM AKTIF"
                 )
 
                 Box(
@@ -125,33 +133,33 @@ fun ServerDashboardScreen(
                         .fillMaxWidth()
                         .background(CarbonSurface)
                         .drawSwissRegistrationBorder(CarbonBorder)
-                        .padding(14.dp)
+                        .padding(16.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        // Top Row: Editorial Title + Physical LED Array
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        // Top Row: Nama Server & Status Badge Jelas
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.Top
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = "NODE // 0.0.0.0:${runtime.port}",
+                                    text = if (runtime.wifiConnected) "JARINGAN WI-FI LOKAL • PORT ${runtime.port}" else "MODE LOKAL HP • PORT ${runtime.port}",
                                     style = MaterialTheme.typography.labelSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
-                                        letterSpacing = 1.2.sp,
-                                        fontSize = 10.sp
+                                        letterSpacing = 0.8.sp,
+                                        fontSize = 10.5.sp
                                     ),
                                     color = SignalOrange
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
-                                    text = "POCKETSERVER",
+                                    text = "PocketServer",
                                     style = MaterialTheme.typography.displaySmall.copy(
                                         fontFamily = SpaceGroteskFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 28.sp,
-                                        letterSpacing = (-1.0).sp
+                                        fontSize = 26.sp,
+                                        letterSpacing = (-0.6).sp
                                     ),
                                     color = TextPrimary
                                 )
@@ -162,53 +170,51 @@ fun ServerDashboardScreen(
                             )
                         }
 
-                        // Physical 4-LED Status Strip
+                        // Indikator Status Ringkas & Mudah Dipahami
                         Surface(
                             color = RecessedBay,
-                            shape = RoundedCornerShape(1.dp),
+                            shape = RoundedCornerShape(3.dp),
                             border = BorderStroke(1.dp, CarbonBorder)
                         ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                                    .padding(horizontal = 12.dp, vertical = 10.dp),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 HardwareLedIndicator(
-                                    label = "HTTPD",
+                                    label = if (runtime.state == ServerRunState.RUNNING) "SERVER AKTIF" else "STANDBY",
                                     active = runtime.state == ServerRunState.RUNNING,
                                     activeColor = PhosphorGreen,
                                     pulseWhenActive = true
                                 )
                                 HardwareLedIndicator(
-                                    label = "WAKELOCK",
-                                    active = runtime.wakeLockActive,
+                                    label = if (config.autoRamGuardEnabled) "AUTO-RAM ${config.ramThresholdPercent}%" else "RAM MANUAL",
+                                    active = config.autoRamGuardEnabled,
                                     activeColor = SignalOrange
                                 )
                                 HardwareLedIndicator(
-                                    label = "WLAN",
+                                    label = if (runtime.wifiConnected) "WI-FI LAN" else "LOOPBACK",
                                     active = runtime.wifiConnected,
                                     activeColor = TechnicalCyan
-                                )
-                                HardwareLedIndicator(
-                                    label = "PIN-LOCK",
-                                    active = config.pinEnabled,
-                                    activeColor = AmberLed
                                 )
                             }
                         }
 
-                        // Recessed Monospace LCD Readout Bay (LAN URL + Uptime + Tactile Action Keys)
+                        // Kartu Alamat Server (URL) yang Lega & Mudah Disalin di HP
                         Surface(
                             color = RecessedBay,
-                            shape = RoundedCornerShape(2.dp),
-                            border = BorderStroke(1.dp, CarbonBorder)
+                            shape = RoundedCornerShape(3.dp),
+                            border = BorderStroke(
+                                1.dp,
+                                if (runtime.state == ServerRunState.RUNNING) PhosphorGreen.copy(alpha = 0.55f) else CarbonBorder
+                            )
                         ) {
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(12.dp),
+                                    .padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Row(
@@ -217,20 +223,20 @@ fun ServerDashboardScreen(
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
-                                        text = if (runtime.wifiConnected) "LAN ENDPOINT [WI-FI]" else "LOOPBACK ENDPOINT [LOCAL]",
+                                        text = "ALAMAT AKSES BROWSER / PERANGKAT LAIN",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
-                                            fontSize = 9.5.sp,
-                                            letterSpacing = 1.sp
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold
                                         ),
-                                        color = TextMuted
+                                        color = TextSecondary
                                     )
                                     Text(
-                                        text = "UPTIME ${formatUptime(uptimeSeconds)}",
+                                        text = "AKTIF ${formatUptime(uptimeSeconds)}",
                                         style = MaterialTheme.typography.labelSmall.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 10.sp
+                                            fontSize = 10.5.sp
                                         ),
                                         color = if (runtime.state == ServerRunState.RUNNING) PhosphorGreen else TextMuted
                                     )
@@ -241,49 +247,86 @@ fun ServerDashboardScreen(
                                     style = MaterialTheme.typography.headlineSmall.copy(
                                         fontFamily = JetBrainsMonoFontFamily,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 19.sp
+                                        fontSize = 20.sp
                                     ),
                                     color = if (runtime.state == ServerRunState.RUNNING) PhosphorGreen else TextPrimary,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.clickable { onCopyUrl(runtime.primaryUrl) }
                                 )
 
-                                HorizontalDivider(thickness = 1.dp, color = CarbonBorder.copy(alpha = 0.6f))
+                                Text(
+                                    text = if (runtime.wifiConnected) {
+                                        "Buka link di atas dari HP, laptop, atau perangkat lain di Wi-Fi yang sama."
+                                    } else {
+                                        "Hubungkan ke Wi-Fi agar bisa diakses dari perangkat lain."
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                        }
 
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    TactileKeyButton(
-                                        label = "COPY URL",
-                                        icon = SwissHardwareIcons.ContentCopy,
-                                        onClick = { onCopyUrl(runtime.primaryUrl) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("copy_url_button")
-                                    )
-                                    TactileKeyButton(
-                                        label = "WEB CONSOLE",
-                                        icon = SwissHardwareIcons.OpenInNew,
-                                        enabled = runtime.state == ServerRunState.RUNNING,
-                                        accentColor = SignalOrange,
-                                        onClick = { onOpenBrowser(runtime.primaryUrl) },
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .testTag("open_dashboard_button")
-                                    )
-                                }
+                        // 3 Tombol Aksi Cepat 1-Ketukan (Boost RAM, Salin URL, Buka Web)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "AKSI CEPAT 1-KETUKAN",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 10.sp
+                                ),
+                                color = TextMuted
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                QuickActionPillButton(
+                                    title = "BOOST RAM",
+                                    subtitle = "Kill Latar",
+                                    icon = SwissHardwareIcons.Memory,
+                                    accentColor = PhosphorGreen,
+                                    containerColor = PhosphorGreenDim,
+                                    onClick = onBoostRam,
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("boost_ram_button")
+                                )
+                                QuickActionPillButton(
+                                    title = "SALIN URL",
+                                    subtitle = "Copy Link",
+                                    icon = SwissHardwareIcons.ContentCopy,
+                                    accentColor = TextPrimary,
+                                    containerColor = CarbonElevated,
+                                    onClick = { onCopyUrl(runtime.primaryUrl) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("copy_url_button")
+                                )
+                                QuickActionPillButton(
+                                    title = "BUKA WEB",
+                                    subtitle = "Dashboard",
+                                    icon = SwissHardwareIcons.OpenInNew,
+                                    enabled = runtime.state == ServerRunState.RUNNING,
+                                    accentColor = SignalOrange,
+                                    containerColor = CarbonElevated,
+                                    onClick = { onOpenBrowser(runtime.primaryUrl) },
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .testTag("open_dashboard_button")
+                                )
                             }
                         }
 
                         if (!runtime.errorMessage.isNullOrBlank()) {
                             Surface(
                                 color = CrimsonLedDim,
-                                shape = RoundedCornerShape(1.dp),
+                                shape = RoundedCornerShape(2.dp),
                                 border = BorderStroke(1.dp, CrimsonLed)
                             ) {
                                 Text(
-                                    text = "FAULT // ${runtime.errorMessage}",
+                                    text = "PERINGATAN // ${runtime.errorMessage}",
                                     style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                     color = TextPrimary,
                                     modifier = Modifier.padding(10.dp)
@@ -291,26 +334,26 @@ fun ServerDashboardScreen(
                             }
                         }
 
-                        // Mechanical Master Power Engage / Cutoff Switch Bar
+                        // Tombol Utama Nyalakan / Matikan Server + Restart
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val isRunning = runtime.state == ServerRunState.RUNNING || runtime.state == ServerRunState.STARTING
                             Surface(
-                                shape = RoundedCornerShape(2.dp),
+                                shape = RoundedCornerShape(3.dp),
                                 color = if (isRunning) CrimsonLedDim else SignalOrange,
                                 border = BorderStroke(1.dp, if (isRunning) CrimsonLed else SignalOrange),
                                 modifier = Modifier
                                     .weight(1f)
-                                    .height(52.dp)
+                                    .height(54.dp)
                                     .clickable { if (isRunning) onStopServer() else onStartServer() }
                                     .testTag("toggle_server_button")
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxSize()
-                                        .padding(horizontal = 14.dp),
+                                        .padding(horizontal = 16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
@@ -322,31 +365,35 @@ fun ServerDashboardScreen(
                                             imageVector = SwissHardwareIcons.PowerSettingsNew,
                                             contentDescription = null,
                                             tint = if (isRunning) CrimsonLed else ObsidianBg,
-                                            modifier = Modifier.size(20.dp)
+                                            modifier = Modifier.size(22.dp)
                                         )
                                         Column {
                                             Text(
-                                                text = if (isRunning) "CUTOFF DAEMON [STOP]" else "ENGAGE DAEMON [START]",
+                                                text = if (isRunning) "MATIKAN SERVER" else "NYALAKAN SERVER SEKARANG",
                                                 style = MaterialTheme.typography.labelLarge.copy(
                                                     fontFamily = JetBrainsMonoFontFamily,
                                                     fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.8.sp
+                                                    letterSpacing = 0.6.sp
                                                 ),
                                                 color = if (isRunning) TextPrimary else ObsidianBg
                                             )
                                             Text(
-                                                text = if (isRunning) "FOREGROUND SERVICE ACTIVE" else "READY TO BIND 0.0.0.0:${config.port}",
+                                                text = if (isRunning) {
+                                                    "Berjalan sebagai prioritas utama di latar belakang"
+                                                } else {
+                                                    "Siap membuka port ${config.port} & mengoptimalkan RAM"
+                                                },
                                                 style = MaterialTheme.typography.labelSmall.copy(
                                                     fontFamily = JetBrainsMonoFontFamily,
-                                                    fontSize = 9.sp
+                                                    fontSize = 10.sp
                                                 ),
-                                                color = if (isRunning) CrimsonLed else ObsidianBg.copy(alpha = 0.8f)
+                                                color = if (isRunning) CrimsonLed else ObsidianBg.copy(alpha = 0.85f)
                                             )
                                         }
                                     }
                                     Text(
-                                        text = if (isRunning) "[I/O: 1]" else "[I/O: 0]",
-                                        style = MaterialTheme.typography.labelSmall.copy(
+                                        text = if (isRunning) "ON" else "OFF",
+                                        style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
                                         ),
@@ -357,18 +404,18 @@ fun ServerDashboardScreen(
 
                             if (runtime.state == ServerRunState.RUNNING) {
                                 Surface(
-                                    shape = RoundedCornerShape(2.dp),
+                                    shape = RoundedCornerShape(3.dp),
                                     color = CarbonElevated,
                                     border = BorderStroke(1.dp, CarbonBorder),
                                     modifier = Modifier
-                                        .size(52.dp)
+                                        .size(54.dp)
                                         .clickable(onClick = onRestartServer)
                                         .testTag("restart_server_button")
                                 ) {
                                     Box(contentAlignment = Alignment.Center) {
                                         Icon(
                                             imageVector = Icons.Default.Refresh,
-                                            contentDescription = "Restart server",
+                                            contentDescription = "Mulai ulang server",
                                             tint = TextPrimary
                                         )
                                     }
@@ -380,23 +427,357 @@ fun ServerDashboardScreen(
             }
         }
 
-        // SECTION 02: SWISS TELEMETRY DIAL & LED MATRIX RACK (2x2 Exposed Hairline Grid)
+        // SECTION 02: PRIORITAS RAM UTAMA & PEMBERSIH LATAR BELAKANG OTOMATIS
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwissSectionHeader(
                     index = "02",
-                    title = "HARDWARE TELEMETRY MATRIX",
-                    specCode = "SMPL // 2000MS"
+                    title = "PRIORITAS RAM & AUTO-KILL LATAR BELAKANG",
+                    specCode = if (config.aggressiveThirdPartyKill) "MODE AGRESIF MAKSIMAL" else "MODE STANDAR"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(CarbonSurface)
+                        .drawSwissRegistrationBorder(CarbonBorder)
+                        .padding(16.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                        val ramPercent = metrics.usedRamPercent
+                        val isOverThreshold = ramPercent >= config.ramThresholdPercent
+                        val barColor = when {
+                            ramPercent >= 85 -> CrimsonLed
+                            isOverThreshold -> AmberLed
+                            else -> PhosphorGreen
+                        }
+
+                        // Header Status Pemakaian RAM & Ambang Batas
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "PEMAKAIAN RAM PERANGKAT",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = TextSecondary
+                                )
+                                Spacer(modifier = Modifier.height(2.dp))
+                                Text(
+                                    text = "${metrics.usedRamMb} MB / ${metrics.totalRamMb} MB ($ramPercent%)",
+                                    style = MaterialTheme.typography.titleMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp
+                                    ),
+                                    color = TextPrimary
+                                )
+                                val freeRamMb = (metrics.totalRamMb - metrics.usedRamMb).coerceAtLeast(0L)
+                                Text(
+                                    text = "Sisa RAM Bebas: $freeRamMb MB • Memori Server: ${metrics.appHeapUsedMb} MB",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+
+                            Surface(
+                                color = if (config.autoRamGuardEnabled) PhosphorGreenDim else RecessedBay,
+                                shape = RoundedCornerShape(2.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (config.autoRamGuardEnabled) PhosphorGreen else CarbonBorder
+                                )
+                            ) {
+                                Text(
+                                    text = if (config.autoRamGuardEnabled) "GUARD > ${config.ramThresholdPercent}%" else "MANUAL",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (config.autoRamGuardEnabled) PhosphorGreen else TextMuted,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+
+                        // Progress Bar RAM Visual dengan Garis Batas
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(10.dp)
+                                    .background(RecessedBay, RoundedCornerShape(2.dp))
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth((ramPercent / 100f).coerceIn(0.02f, 1f))
+                                        .fillMaxHeight()
+                                        .background(barColor, RoundedCornerShape(2.dp))
+                                )
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Text(
+                                    text = "Batas Aman OS & Wi-Fi Terlindungi",
+                                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
+                                    color = TextMuted
+                                )
+                                Text(
+                                    text = "Batas Auto-Kill: ${config.ramThresholdPercent}%",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = SignalOrange
+                                )
+                            }
+                        }
+
+                        // Ringkasan Hasil Pembersihan Terakhir (Jika Ada)
+                        runtime.lastRamBoost?.let { report ->
+                            Surface(
+                                color = RecessedBay,
+                                shape = RoundedCornerShape(3.dp),
+                                border = BorderStroke(1.dp, PhosphorGreen.copy(alpha = 0.45f))
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "PEMBERSIHAN TERAKHIR (${report.triggerSource})",
+                                            style = MaterialTheme.typography.labelSmall.copy(
+                                                fontFamily = JetBrainsMonoFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 10.sp
+                                            ),
+                                            color = PhosphorGreen
+                                        )
+                                        Text(
+                                            text = "${report.killedAppCount} aplikasi latar dihentikan • +${report.freedRamMb} MB dibebaskan",
+                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                            color = TextPrimary
+                                        )
+                                        if (report.killedSamples.isNotEmpty()) {
+                                            Text(
+                                                text = "Target: ${report.killedSamples.take(4).joinToString(", ")}",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontSize = 10.sp
+                                                ),
+                                                color = TextSecondary,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                    Text(
+                                        text = "${report.beforeRamPercent}% → ${report.afterRamPercent}%",
+                                        style = MaterialTheme.typography.labelMedium.copy(
+                                            fontFamily = JetBrainsMonoFontFamily,
+                                            fontWeight = FontWeight.Bold
+                                        ),
+                                        color = PhosphorGreen
+                                    )
+                                }
+                            }
+                        }
+
+                        // Tombol Penuh: Bersihkan Semua Proses Latar Sekarang
+                        Surface(
+                            shape = RoundedCornerShape(3.dp),
+                            color = PhosphorGreenDim,
+                            border = BorderStroke(1.dp, PhosphorGreen),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onBoostRam)
+                                .minimumInteractiveComponentSize()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = SwissHardwareIcons.Memory,
+                                    contentDescription = null,
+                                    tint = PhosphorGreen,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    text = "BERSIHKAN & PRIORITASKAN RAM SEKARANG",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        letterSpacing = 0.6.sp
+                                    ),
+                                    color = PhosphorGreen
+                                )
+                            }
+                        }
+
+                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
+
+                        // Pengaturan Otomatis Pembersihan RAM
+                        SwissDipSwitchRow(
+                            swCode = "RAM-1",
+                            title = "AUTO-KILL SAAT RAM MELEWATI BATAS",
+                            subtitle = "Otomatis matikan proses latar belakang setiap kali RAM melewati ${config.ramThresholdPercent}%",
+                            checked = config.autoRamGuardEnabled,
+                            testTag = "config_autoram_switch",
+                            onCheckedChange = onToggleAutoRamGuard
+                        )
+
+                        // Pilihan Ambang Batas RAM (65% - 85%)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "AMBANG BATAS PEMICU PEMBERSIHAN OTOMATIS:",
+                                style = MaterialTheme.typography.labelSmall.copy(
+                                    fontFamily = JetBrainsMonoFontFamily,
+                                    fontSize = 10.sp
+                                ),
+                                color = TextSecondary
+                            )
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                listOf(65, 70, 75, 80, 85).forEach { pct ->
+                                    val selected = config.ramThresholdPercent == pct
+                                    Surface(
+                                        shape = RoundedCornerShape(2.dp),
+                                        color = if (selected) SignalOrange else RecessedBay,
+                                        border = BorderStroke(
+                                            1.dp,
+                                            if (selected) SignalOrange else CarbonBorder
+                                        ),
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clickable { onUpdateRamThreshold(pct) }
+                                            .minimumInteractiveComponentSize()
+                                    ) {
+                                        Box(
+                                            contentAlignment = Alignment.Center,
+                                            modifier = Modifier.padding(vertical = 8.dp)
+                                        ) {
+                                            Text(
+                                                text = "$pct%",
+                                                style = MaterialTheme.typography.labelSmall.copy(
+                                                    fontFamily = JetBrainsMonoFontFamily,
+                                                    fontWeight = FontWeight.Bold
+                                                ),
+                                                color = if (selected) ObsidianBg else TextPrimary
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
+
+                        // Sakelar Mode Agresif Maksimal
+                        SwissDipSwitchRow(
+                            swCode = "RAM-2",
+                            title = "MODE AGRESIF MAKSIMAL (PIHAK KETIGA)",
+                            subtitle = "Tutup semua aplikasi pihak ketiga di latar belakang, hanya sisakan OS inti, Wi-Fi, & PocketServer",
+                            checked = config.aggressiveThirdPartyKill,
+                            testTag = "config_aggressive_ram_switch",
+                            onCheckedChange = onToggleAggressiveKill
+                        )
+
+                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
+
+                        // Status Prioritas Baterai Tanpa Pembatasan
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable(onClick = onRequestBatteryUnrestricted)
+                                .padding(horizontal = 4.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "PRIORITAS SISTEM & ANTI-DOZE ANDROID",
+                                    style = MaterialTheme.typography.labelMedium.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = TextPrimary
+                                )
+                                Text(
+                                    text = if (runtime.batteryOptimizationIgnored) {
+                                        "PocketServer sudah dikecualikan dari penghemat baterai OS"
+                                    } else {
+                                        "Ketuk untuk mengizinkan PocketServer berjalan tanpa batas di latar belakang"
+                                    },
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                color = if (runtime.batteryOptimizationIgnored) PhosphorGreenDim else CarbonElevated,
+                                shape = RoundedCornerShape(2.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (runtime.batteryOptimizationIgnored) PhosphorGreen else SignalOrange
+                                )
+                            ) {
+                                Text(
+                                    text = if (runtime.batteryOptimizationIgnored) " PRIORITAS PENUH " else " IZINKAN ",
+                                    style = MaterialTheme.typography.labelSmall.copy(
+                                        fontFamily = JetBrainsMonoFontFamily,
+                                        fontWeight = FontWeight.Bold
+                                    ),
+                                    color = if (runtime.batteryOptimizationIgnored) PhosphorGreen else SignalOrange,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // SECTION 03: KESEHATAN PERANGKAT (CPU, RAM, BATERAI, TRAFIK HTTP)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SwissSectionHeader(
+                    index = "03",
+                    title = "KESEHATAN PERANGKAT & TRAFIK",
+                    specCode = "REAL-TIME // 2 DETIK"
                 )
 
                 Column(modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TactileDialTelemetryCell(
-                            code = "CH.01",
-                            label = "CPU LOAD",
+                            code = "CPU",
+                            label = "BEBAN PROSESOR",
                             valueText = "${metrics.cpuUsagePercent}",
                             unitText = "%",
-                            subtitle = "${Runtime.getRuntime().availableProcessors()} CORES // ARM64",
+                            subtitle = "${Runtime.getRuntime().availableProcessors()} CORE AKTIF",
                             fraction = metrics.cpuUsagePercent / 100f,
                             accentColor = SignalOrange,
                             useRadialDial = true,
@@ -404,12 +785,13 @@ fun ServerDashboardScreen(
                             modifier = Modifier.weight(1f)
                         )
                         val ramFrac = if (metrics.totalRamMb > 0) metrics.usedRamMb.toFloat() / metrics.totalRamMb.toFloat() else 0f
+                        val freeRamCellMb = (metrics.totalRamMb - metrics.usedRamMb).coerceAtLeast(0L)
                         TactileDialTelemetryCell(
-                            code = "CH.02",
-                            label = "SYSTEM RAM",
+                            code = "RAM",
+                            label = "MEMORI TERPAKAI",
                             valueText = "${metrics.usedRamMb}",
                             unitText = "MB",
-                            subtitle = "TOT ${metrics.totalRamMb}M // HEAP ${metrics.appHeapUsedMb}M",
+                            subtitle = "DARI ${metrics.totalRamMb} MB • BEBAS ${freeRamCellMb}M",
                             fraction = ramFrac,
                             accentColor = PhosphorGreen,
                             useRadialDial = true,
@@ -419,11 +801,11 @@ fun ServerDashboardScreen(
                     }
                     Row(modifier = Modifier.fillMaxWidth()) {
                         TactileDialTelemetryCell(
-                            code = "CH.03",
-                            label = "POWER CELL",
+                            code = "DAYA",
+                            label = "BATERAI & SUHU",
                             valueText = "${metrics.batteryPercent}",
                             unitText = "%",
-                            subtitle = "${String.format("%.1f", metrics.batteryTempCelsius)}°C // ${metrics.chargingSource.uppercase()}",
+                            subtitle = "${String.format("%.1f", metrics.batteryTempCelsius)}°C • ${metrics.chargingSource.uppercase()}",
                             fraction = metrics.batteryPercent / 100f,
                             accentColor = AmberLed,
                             useRadialDial = false,
@@ -432,11 +814,11 @@ fun ServerDashboardScreen(
                         )
                         val trafficFrac = ((runtime.activeConnections * 20) + (runtime.totalRequests % 100).toInt()).coerceIn(5, 100) / 100f
                         TactileDialTelemetryCell(
-                            code = "CH.04",
-                            label = "HTTP I/O",
+                            code = "HTTP",
+                            label = "TOTAL REQUEST",
                             valueText = "${runtime.totalRequests}",
                             unitText = "REQ",
-                            subtitle = "ACTIVE SOCKETS: ${runtime.activeConnections}",
+                            subtitle = "KONEKSI AKTIF: ${runtime.activeConnections}",
                             fraction = if (runtime.state == ServerRunState.RUNNING) trafficFrac else 0f,
                             accentColor = TechnicalCyan,
                             useRadialDial = false,
@@ -448,13 +830,13 @@ fun ServerDashboardScreen(
             }
         }
 
-        // SECTION 03: PATCHBAY PORT & RUNTIME SPECIFICATION TABLE
+        // SECTION 04: PENGATURAN CEPAT SERVER
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwissSectionHeader(
-                    index = "03",
-                    title = "PATCHBAY // ACTIVE PORTS & RUNTIMES",
-                    specCode = "RTM // 4 ENGINES"
+                    index = "04",
+                    title = "PENGATURAN CEPAT SERVER",
+                    specCode = "KONFIGURASI"
                 )
 
                 Box(
@@ -464,21 +846,65 @@ fun ServerDashboardScreen(
                         .drawSwissRegistrationBorder(CarbonBorder)
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
-                        // Blueprint Table Header
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(RecessedBay)
-                                .padding(horizontal = 12.dp, vertical = 8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("PROTO", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.width(68.dp))
-                            Text("BIND", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.width(76.dp))
-                            Text("SERVICE / ENGINE", style = MaterialTheme.typography.labelSmall, color = TextMuted, modifier = Modifier.weight(1f))
-                            Text("PORT", style = MaterialTheme.typography.labelSmall, color = TextMuted)
-                        }
+                        SwissConfigActionRow(
+                            swCode = "PORT",
+                            title = "PORT SERVER HTTP",
+                            specValue = "PORT ${config.port}",
+                            subtitle = "Port akses untuk website, API, & Web Dashboard",
+                            testTag = "config_port_row",
+                            onClick = { showPortDialog = true }
+                        )
                         HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
 
+                        SwissConfigActionRow(
+                            swCode = "PIN",
+                            title = "KUNCI PIN WEB DASHBOARD",
+                            specValue = if (config.pinEnabled) "TERKUNCI" else "TERBUKA",
+                            subtitle = if (config.pinEnabled) "Wajib memasukkan PIN saat membuka Web Dashboard" else "Bebas diakses oleh perangkat di Wi-Fi yang sama",
+                            testTag = "config_pin_row",
+                            onClick = { showPinDialog = true }
+                        )
+                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
+
+                        SwissDipSwitchRow(
+                            swCode = "WAKE",
+                            title = "JAGA TETAP HIDUP SAAT LAYAR MATI",
+                            subtitle = "Kunci CPU & Wi-Fi agar server tidak terputus di latar belakang",
+                            checked = config.wakeLockEnabled,
+                            testTag = "config_wakelock_switch",
+                            onCheckedChange = onToggleWakeLock
+                        )
+                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
+
+                        SwissDipSwitchRow(
+                            swCode = "WIFI",
+                            title = "NYALAKAN OTOMATIS SAAT WI-FI TERSAMBUNG",
+                            subtitle = "Jalankan server secara otomatis ketika HP terhubung ke Wi-Fi",
+                            checked = config.autoStartOnWifi,
+                            testTag = "config_autowifi_switch",
+                            onCheckedChange = onToggleAutoWifi
+                        )
+                    }
+                }
+            }
+        }
+
+        // SECTION 05: LAYANAN & ENGINE AKTIF
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                SwissSectionHeader(
+                    index = "05",
+                    title = "LAYANAN & ENGINE RUNTIME AKTIF",
+                    specCode = "HTTP • NODE • PHP • SQL"
+                )
+
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(CarbonSurface)
+                        .drawSwissRegistrationBorder(CarbonBorder)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
                         if (runtime.listeningPorts.isEmpty()) {
                             Row(
                                 modifier = Modifier
@@ -488,11 +914,12 @@ fun ServerDashboardScreen(
                                 horizontalArrangement = Arrangement.SpaceBetween
                             ) {
                                 Text(
-                                    "NO ACTIVE SOCKETS // PRESS ENGAGE DAEMON TO OPEN PORTS",
-                                    style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                    color = TextSecondary
+                                    "Server sedang berhenti. Ketuk NYALAKAN SERVER untuk mengaktifkan layanan.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = TextSecondary,
+                                    modifier = Modifier.weight(1f)
                                 )
-                                HardwareLedIndicator(label = "IDLE", active = false)
+                                HardwareLedIndicator(label = "OFF", active = false)
                             }
                         } else {
                             runtime.listeningPorts.forEachIndexed { idx, p ->
@@ -500,35 +927,24 @@ fun ServerDashboardScreen(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
                                 ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = p.serviceName,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.SemiBold),
+                                            color = TextPrimary
+                                        )
+                                        Text(
+                                            text = "${p.protocol} • Bind ${p.bindAddress}",
+                                            style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
+                                            color = TextSecondary
+                                        )
+                                    }
                                     Text(
-                                        text = p.protocol,
-                                        style = MaterialTheme.typography.labelSmall.copy(
-                                            fontFamily = JetBrainsMonoFontFamily,
-                                            fontWeight = FontWeight.Bold
-                                        ),
-                                        color = SignalOrange,
-                                        modifier = Modifier.width(68.dp)
-                                    )
-                                    Text(
-                                        text = p.bindAddress,
-                                        style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
-                                        color = TextSecondary,
-                                        modifier = Modifier.width(76.dp)
-                                    )
-                                    Text(
-                                        text = p.serviceName,
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = TextPrimary,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = if (p.port > 0) ":${p.port}" else "LOCAL",
+                                        text = if (p.port > 0) "PORT ${p.port}" else "INTERNAL",
                                         style = MaterialTheme.typography.labelMedium.copy(
                                             fontFamily = JetBrainsMonoFontFamily,
                                             fontWeight = FontWeight.Bold
@@ -543,88 +959,29 @@ fun ServerDashboardScreen(
             }
         }
 
-        // SECTION 04: HARDWARE DIP SWITCH CONFIGURATION RACK
+        // SECTION 06: LOG AKTIVITAS TERBARU
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SwissSectionHeader(
-                    index = "04",
-                    title = "DIP SWITCH // HARDWARE CONFIG",
-                    specCode = "CFG // NVRAM"
-                )
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(CarbonSurface)
-                        .drawSwissRegistrationBorder(CarbonBorder)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        SwissConfigActionRow(
-                            swCode = "SW-1",
-                            title = "TCP LISTENING PORT",
-                            specValue = "PORT ${config.port}",
-                            subtitle = "Socket bind port untuk HTTP, SSE, & Web Console",
-                            testTag = "config_port_row",
-                            onClick = { showPortDialog = true }
-                        )
-                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
-
-                        SwissConfigActionRow(
-                            swCode = "SW-2",
-                            title = "WEB DASHBOARD PIN GUARD",
-                            specValue = if (config.pinEnabled) "LOCKED" else "OPEN",
-                            subtitle = if (config.pinEnabled) "Header X-Server-Pin wajib untuk akses admin LAN" else "Akses bebas di jaringan Wi-Fi lokal",
-                            testTag = "config_pin_row",
-                            onClick = { showPinDialog = true }
-                        )
-                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
-
-                        SwissDipSwitchRow(
-                            swCode = "SW-3",
-                            title = "CPU WAKELOCK & WIFI LOCK",
-                            subtitle = "Jaga server tetap hidup saat layar HP mati",
-                            checked = config.wakeLockEnabled,
-                            testTag = "config_wakelock_switch",
-                            onCheckedChange = onToggleWakeLock
-                        )
-                        HorizontalDivider(thickness = 1.dp, color = CarbonBorder)
-
-                        SwissDipSwitchRow(
-                            swCode = "SW-4",
-                            title = "AUTO-ENGAGE ON WLAN",
-                            subtitle = "Nyalakan daemon otomatis saat Wi-Fi tersambung",
-                            checked = config.autoStartOnWifi,
-                            testTag = "config_autowifi_switch",
-                            onCheckedChange = onToggleAutoWifi
-                        )
-                    }
-                }
-            }
-        }
-
-        // SECTION 05: LIVE SERIAL MONITOR STRIP
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SwissSectionHeader(
-                    index = "05",
-                    title = "SERIAL LOG // TAIL -N 5",
-                    specCode = "STDOUT // TTY1"
+                    index = "06",
+                    title = "LOG AKTIVITAS TERBARU",
+                    specCode = "5 BARIS TERAKHIR"
                 )
 
                 Surface(
                     color = RecessedBay,
-                    shape = RoundedCornerShape(1.dp),
+                    shape = RoundedCornerShape(2.dp),
                     border = BorderStroke(1.dp, CarbonBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
                         modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         val tail = recentLogs.takeLast(5)
                         if (tail.isEmpty()) {
                             Text(
-                                text = "-- NO SERIAL TELEMETRY RECORDED --",
+                                text = "Belum ada log aktivitas terekam.",
                                 style = MaterialTheme.typography.labelSmall.copy(fontFamily = JetBrainsMonoFontFamily),
                                 color = TextMuted
                             )
@@ -679,44 +1036,59 @@ fun ServerDashboardScreen(
 }
 
 @Composable
-private fun TactileKeyButton(
-    label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+private fun QuickActionPillButton(
+    title: String,
+    subtitle: String,
+    icon: ImageVector,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    accentColor: Color = TextPrimary
+    accentColor: Color = TextPrimary,
+    containerColor: Color = CarbonElevated
 ) {
     Surface(
-        shape = RoundedCornerShape(2.dp),
-        color = if (enabled) CarbonElevated else ObsidianBg,
-        border = BorderStroke(1.dp, if (enabled) CarbonBorder else CarbonBorder.copy(alpha = 0.4f)),
+        shape = RoundedCornerShape(3.dp),
+        color = if (enabled) containerColor else ObsidianBg,
+        border = BorderStroke(
+            1.dp,
+            if (enabled) accentColor.copy(alpha = 0.65f) else CarbonBorder.copy(alpha = 0.4f)
+        ),
         modifier = modifier
             .clickable(enabled = enabled, onClick = onClick)
             .minimumInteractiveComponentSize()
     ) {
-        Row(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 9.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center
+                .padding(horizontal = 8.dp, vertical = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             Icon(
                 imageVector = icon,
-                contentDescription = null,
+                contentDescription = title,
                 tint = if (enabled) accentColor else TextMuted,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(16.dp)
             )
-            Spacer(modifier = Modifier.width(6.dp))
             Text(
-                text = label,
+                text = title,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = 0.8.sp
+                    fontSize = 10.5.sp
                 ),
-                color = if (enabled) accentColor else TextMuted
+                color = if (enabled) accentColor else TextMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.labelSmall.copy(
+                    fontSize = 9.5.sp
+                ),
+                color = if (enabled) TextSecondary else TextMuted.copy(alpha = 0.6f),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
             )
         }
     }
@@ -736,14 +1108,14 @@ private fun SwissConfigActionRow(
             .fillMaxWidth()
             .clickable(onClick = onClick)
             .minimumInteractiveComponentSize()
-            .padding(horizontal = 12.dp, vertical = 12.dp)
+            .padding(horizontal = 14.dp, vertical = 14.dp)
             .testTag(testTag),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             color = RecessedBay,
-            shape = RoundedCornerShape(1.dp),
+            shape = RoundedCornerShape(2.dp),
             border = BorderStroke(1.dp, CarbonBorder)
         ) {
             Text(
@@ -754,7 +1126,7 @@ private fun SwissConfigActionRow(
                     fontSize = 10.sp
                 ),
                 color = SignalOrange,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {
@@ -778,13 +1150,13 @@ private fun SwissConfigActionRow(
             border = BorderStroke(1.dp, SignalOrange.copy(alpha = 0.6f))
         ) {
             Text(
-                text = "[$specValue]",
+                text = specValue,
                 style = MaterialTheme.typography.labelSmall.copy(
                     fontFamily = JetBrainsMonoFontFamily,
                     fontWeight = FontWeight.Bold
                 ),
                 color = SignalOrange,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
             )
         }
     }
@@ -802,13 +1174,13 @@ private fun SwissDipSwitchRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Surface(
             color = RecessedBay,
-            shape = RoundedCornerShape(1.dp),
+            shape = RoundedCornerShape(2.dp),
             border = BorderStroke(1.dp, CarbonBorder)
         ) {
             Text(
@@ -819,7 +1191,7 @@ private fun SwissDipSwitchRow(
                     fontSize = 10.sp
                 ),
                 color = if (checked) PhosphorGreen else TextMuted,
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
             )
         }
         Column(modifier = Modifier.weight(1f)) {

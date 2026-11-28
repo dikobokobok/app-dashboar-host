@@ -39,7 +39,21 @@ data class ServerConfig(
     val accessPin: String = "1234",
     val wakeLockEnabled: Boolean = true,
     val autoStartOnWifi: Boolean = false,
-    val activeDatabase: String = "main.db"
+    val activeDatabase: String = "main.db",
+    val autoRamGuardEnabled: Boolean = true,
+    val ramThresholdPercent: Int = 75,
+    val aggressiveThirdPartyKill: Boolean = true
+)
+
+@Immutable
+data class RamBoostReport(
+    val killedAppCount: Int = 0,
+    val freedRamMb: Long = 0L,
+    val beforeRamPercent: Int = 0,
+    val afterRamPercent: Int = 0,
+    val timestamp: String = "-",
+    val triggerSource: String = "Manual",
+    val killedSamples: List<String> = emptyList()
 )
 
 @Immutable
@@ -63,7 +77,10 @@ data class SystemMetrics(
     val chargingSource: String = "Battery",
     val cpuHistory: List<Int> = emptyList(),
     val ramHistory: List<Int> = emptyList()
-)
+) {
+    val usedRamPercent: Int
+        get() = if (totalRamMb > 0) ((usedRamMb * 100L) / totalRamMb).toInt().coerceIn(0, 100) else 0
+}
 
 @Immutable
 data class ServerRuntimeSnapshot(
@@ -77,7 +94,9 @@ data class ServerRuntimeSnapshot(
     val errorMessage: String? = null,
     val wakeLockActive: Boolean = false,
     val wifiConnected: Boolean = false,
-    val listeningPorts: List<ListeningPortInfo> = emptyList()
+    val listeningPorts: List<ListeningPortInfo> = emptyList(),
+    val lastRamBoost: RamBoostReport? = null,
+    val batteryOptimizationIgnored: Boolean = false
 )
 
 @Immutable

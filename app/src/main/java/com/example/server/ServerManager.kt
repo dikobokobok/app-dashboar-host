@@ -6,11 +6,14 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.os.SystemClock
 import androidx.core.content.ContextCompat
 import com.example.data.DeviceStorageManager
 import com.example.data.ListeningPortInfo
 import com.example.data.LogCategory
 import com.example.data.LogEntry
+import com.example.data.RamBoostReport
+import com.example.data.RamPriorityOptimizer
 import com.example.data.ScriptRuntimeEngine
 import com.example.data.ServerConfig
 import com.example.data.ServerConfigStore
@@ -43,11 +46,15 @@ class ServerManager(
     val sqlEngine: SqlEngine,
     val scriptEngine: ScriptRuntimeEngine,
     val telemetryProvider: SystemTelemetryProvider,
-    val terminalEngine: TerminalEngine
+    val terminalEngine: TerminalEngine,
+    val ramOptimizer: RamPriorityOptimizer
 ) {
     private val managerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.getDefault())
     private val logIdGen = AtomicLong(1L)
+
+    @Volatile
+    private var lastAutoRamBoostElapsedMs: Long = 0L
 
     private val _config = MutableStateFlow(ServerConfig())
     val config: StateFlow<ServerConfig> = _config.asStateFlow()
@@ -77,9 +84,10 @@ class ServerManager(
         refreshTelemetryAndNetwork()
         appendLog(
             LogCategory.INFO,
-            "Welcome to PocketServer Terminal (GNU/Linux Android Shell)\n" +
-                " * Documentation & CLI : ketik 'help' atau 'neofetch'\n" +
-                " * Embedded Runtimes   : node (Rhino ES6), php (PHP-Lite 8.2), sql (SQLite/MySQL)"
+            "Welcome to PocketServer Terminal (GNU/Linux Termux Shell v2.0)\n" +
+                " * Package Manager     : pkg update | pkg install <paket> | apt | npm\n" +
+                " * RAM Priority Guard  : ketik 'boost' atau aktifkan Auto-Guard di Dashboard\n" +
+                " * Embedded Runtimes   : node (Rhino ES6), php (8.2), sql (SQLite/MySQL), redis-cli"
         )
         registerWifiMonitor()
     }
@@ -107,6 +115,46 @@ class ServerManager(
             stopServer()
             kotlinx.coroutines.delay(500)
             startServer()
+        }
+    }
+
+    fun boostRamNow(triggerSource: String = "Manual"): RamBoostReport {
+        val cfg = _config.value
+        val report = ramOptimizer.boostRamAndKillBackgroundProcesses(
+            triggerSource = triggerSource,
+            aggressiveThirdParty = cfg.aggressiveThirdPartyKill
+        )
+        _runtime.update {
+            it.copy(
+                lastRamBoost = report,
+                batteryOptimizationIgnored = ramOptimizer.isBatteryOptimizationIgnored()
+            )
+        }
+        _metrics.value = telemetryProvider.readMetrics()
+        appendLog(
+            LogCategory.INFO,
+            "[RAM-GUARD] $triggerSource: ${report.killedAppCount} aplikasi latar belakang ditutup • " +
+                "+${report.freedRamMb} MB dibebaskan (RAM ${report.beforeRamPercent}% -> ${report.afterRamPercent}%)"
+        )
+        return report
+    }
+
+    fun boostRamAsync(triggerSource: String = "Manual", onComplete: ((RamBoostReport) -> Unit)? = null) {
+        managerScope.launch {
+            val report = boostRamNow(triggerSource)
+            onComplete?.invoke(report)
+        }
+    }
+
+    fun checkAndRunAutoRamGuard() {
+        val cfg = _config.value
+        if (!cfg.autoRamGuardEnabled) return
+        val currentRamPct = _metrics.value.usedRamPercent
+        val now = SystemClock.elapsedRealtime()
+        // Cooldown of 20 seconds between auto-sweeps to prevent CPU thrashing
+        if (currentRamPct >= cfg.ramThresholdPercent && (now - lastAutoRamBoostElapsedMs >= 20_000L)) {
+            lastAutoRamBoostElapsedMs = now
+            boostRamNow(triggerSource = "Auto-Threshold (${currentRamPct}% >= ${cfg.ramThresholdPercent}%)")
         }
     }
 
@@ -139,7 +187,8 @@ class ServerManager(
                 errorMessage = errorMessage,
                 wakeLockActive = wakeLockActive,
                 wifiConnected = telemetryProvider.isWifiConnected(),
-                listeningPorts = ports
+                listeningPorts = ports,
+                batteryOptimizationIgnored = ramOptimizer.isBatteryOptimizationIgnored()
             )
         }
     }
@@ -161,7 +210,8 @@ class ServerManager(
             it.copy(
                 lanAddresses = ips,
                 primaryUrl = "http://$primaryIp:$port",
-                wifiConnected = telemetryProvider.isWifiConnected()
+                wifiConnected = telemetryProvider.isWifiConnected(),
+                batteryOptimizationIgnored = ramOptimizer.isBatteryOptimizationIgnored()
             )
         }
     }
@@ -191,6 +241,10 @@ class ServerManager(
         appendLog(LogCategory.CMD, "__PROMPT__:${cwdPrompt}__CMD__:$trimmed")
         val res = terminalEngine.execute(trimmed, _runtime.value)
         _terminalCwd.value = terminalEngine.getDisplayPath()
+        if (res.ramBoostReport != null) {
+            _runtime.update { it.copy(lastRamBoost = res.ramBoostReport) }
+            _metrics.value = telemetryProvider.readMetrics()
+        }
         if (res.clearScreen) {
             clearLogs()
             return

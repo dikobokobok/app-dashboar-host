@@ -108,6 +108,25 @@ class ScriptRuntimeEngine(
                   json: function(obj) { _resBridge.sendJson(JSON.stringify(obj, null, 2)); },
                   html: function(markup) { _resBridge.sendHtml(String(markup)); }
                 };
+                var require = function(modName) {
+                  var m = String(modName || '').trim();
+                  if (m === 'fs') return fs;
+                  if (m === 'db' || m === 'sqlite3' || m === 'mysql') return db;
+                  if (m === 'process') return process;
+                  if (m === 'os') return { platform: function(){ return 'android'; }, arch: function(){ return 'arm64'; } };
+                  if (m === 'path') return { join: function(){ return Array.prototype.slice.call(arguments).join('/').replace(/\/+/g, '/'); } };
+                  var candidates = ['node_modules/' + m + '/index.js', m, m + '.js'];
+                  for (var i = 0; i < candidates.length; i++) {
+                    if (fs.existsSync(candidates[i])) {
+                      var src = fs.readFileSync(candidates[i]);
+                      var module = { exports: {} };
+                      var exports = module.exports;
+                      (new Function('module', 'exports', 'require', 'fs', 'db', 'console', src))(module, exports, require, fs, db, console);
+                      return module.exports;
+                    }
+                  }
+                  throw new Error("Cannot find module '" + m + "' (run 'npm install " + m + "' in terminal)");
+                };
             """.trimIndent()
 
             rhino.evaluateString(scope, prelude, "prelude.js", 1, null)

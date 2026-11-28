@@ -199,6 +199,29 @@ fun PocketServerRoot(
         }
     }
 
+    val batteryOptimizationLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult()
+    ) {
+        viewModel.refreshPermissionsAndTelemetry()
+    }
+
+    val requestBatteryUnrestricted: () -> Unit = {
+        runCatching {
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:${context.packageName}")
+            )
+            batteryOptimizationLauncher.launch(intent)
+        }.onFailure {
+            runCatching {
+                val fallback = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
+                batteryOptimizationLauncher.launch(fallback)
+            }.onFailure {
+                viewModel.showMessage("Buka Pengaturan Baterai HP untuk menjadikan PocketServer Tanpa Pembatasan.")
+            }
+        }
+    }
+
     val copyUrl: (String) -> Unit = { url ->
         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         cb.setPrimaryClip(ClipData.newPlainText("PocketServer URL", url))
@@ -262,12 +285,17 @@ fun PocketServerRoot(
                             onStartServer = requestStartServer,
                             onStopServer = viewModel::stopServer,
                             onRestartServer = viewModel::restartServer,
+                            onBoostRam = viewModel::boostRamNow,
                             onCopyUrl = copyUrl,
                             onOpenBrowser = openBrowser,
                             onUpdatePort = viewModel::updatePort,
                             onUpdatePin = viewModel::updatePinConfig,
                             onToggleWakeLock = viewModel::toggleWakeLock,
-                            onToggleAutoWifi = viewModel::toggleAutoStartWifi
+                            onToggleAutoWifi = viewModel::toggleAutoStartWifi,
+                            onToggleAutoRamGuard = viewModel::toggleAutoRamGuard,
+                            onUpdateRamThreshold = viewModel::updateRamThresholdPercent,
+                            onToggleAggressiveKill = viewModel::toggleAggressiveThirdPartyKill,
+                            onRequestBatteryUnrestricted = requestBatteryUnrestricted
                         )
 
                         ServerTab.TERMINAL -> TerminalScreen(
